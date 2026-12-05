@@ -92,10 +92,9 @@ li.done b{color:var(--mute);text-decoration:line-through;text-decoration-thickne
 .dock button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .dock button.today:not([aria-pressed=true]){color:var(--work)}
 .dock button:focus-visible{outline:2px solid var(--work);outline-offset:-2px}
-#day{transition:opacity .18s}
-#day.fade{opacity:.3}
+#day{will-change:transform;touch-action:pan-y}
 @media(max-width:380px){.dock button{font-size:13px}.stat b{font-size:20px}}
-@media(prefers-reduced-motion:reduce){#day,.dock button{transition:none}}
+@media(prefers-reduced-motion:reduce){.dock button{transition:none}}
 </style>
 
 <main class="page">
@@ -183,7 +182,8 @@ let s=0;const dt=dateFor(today);
 for(let n=0;n<400;n++){const i=(dt.getDay()+6)%7,g=gymKey(i);if(g){if(done[ymd(dt)]?.[g])s++;else if(n>0)break}dt.setDate(dt.getDate()-1)}
 $('gymWeek').textContent=wk+'/4';$('streak').textContent=s;
 }
-function refresh(){stats();if(!day.classList.contains('fade'))render(cur)}
+let sliding=false;
+function refresh(){stats();if(!sliding)render(cur)}
 function render(i){
 const d=D[i],h=hourNow(),isT=i===today,k=isT?d[3].findIndex(b=>b[0]<=h&&h<b[1]):-1;
 let html=`<p class="cap">${isT?'Today':i===(today+1)%7?'Tomorrow':''}</p><h1>${d[1]}</h1><p class="sub">${SUB[d[2]]}</p>`;
@@ -193,17 +193,35 @@ const date=ymd(dateFor(i)),dm=done[date]||{};
 html+=`<h2>Schedule</h2><div class="card"><ol>`+d[3].map((b,j)=>{const c=CHECK.has(b[3]),x=c&&dm[b[0]];return `<li class="${j===k?'on ':''}${c?'task ':''}${x?'done':''}" style="--c:var(--${b[3]})"><time>${t(b[0])}</time>${ic(b)}<div><b>${esc(b[2])}${j===k?'<span class="pill">Now</span>':''}</b><small>${t(b[0])}–${t(b[1])} · ${dur(Math.round((b[1]-b[0])*60))}${b[4]?' · '+esc(b[4]):''}</small></div>${c?`<button class="chk" data-d="${date}" data-k="${b[0]}" role="checkbox" aria-checked="${!!x}" aria-label="${esc(b[2])} done"><i><svg viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.5L11 4.5"/></svg></i></button>`:''}</li>`}).join('')+`</ol></div><p class="saved">${mode==='sync'?'Check-offs sync across your devices.':'Check-offs are saved on this device.'}</p>`;
 day.innerHTML=html;
 }
-function show(i,anim){
-cur=i;
-document.querySelectorAll('.day,.dock button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));
-if(anim&&!matchMedia('(prefers-reduced-motion: reduce)').matches){day.classList.add('fade');setTimeout(()=>{render(i);day.classList.remove('fade')},120)}else render(i);
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease='cubic-bezier(.25,.8,.3,1)';
+function setX(x,ms){day.style.transition=ms?`transform ${ms}ms ${ease}`:'none';day.style.transform=x?`translateX(${x}px)`:''}
+// slide the current day out (dir -1 = left, toward the next day), render, slide the new one in from the other side
+function slide(i,dir){
+if(reduce()){render(i);setX(0);return}
+sliding=true;const w=day.offsetWidth+40;
+setX(dir*w,200);
+setTimeout(()=>{render(i);setX(-dir*w);day.offsetWidth;setX(0,280);setTimeout(()=>{sliding=false},290)},200);
 }
-week.addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;show(+b.dataset.i,1);if(innerWidth<900)scrollTo({top:0,behavior:'smooth'})});
-dock.addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(+b.dataset.i,1);if(innerWidth<900)scrollTo({top:0,behavior:'smooth'})}});
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')show((cur+1)%7,1);if(e.key==='ArrowLeft')show((cur+6)%7,1)});
-let sx=0,sy=0;
-day.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
-day.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)show(dx<0?(cur+1)%7:(cur+6)%7,1)},{passive:true});
+function show(i,dir){
+const from=cur;cur=i;
+document.querySelectorAll('.day,.dock button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));
+if(dir===undefined||i===from){if(!sliding)render(i);return}
+slide(i,dir===true?(i>from?-1:1):dir);
+}
+week.addEventListener('click',e=>{const b=e.target.closest('.day');if(!b)return;show(+b.dataset.i,true);if(innerWidth<900)scrollTo({top:0,behavior:'smooth'})});
+dock.addEventListener('click',e=>{const b=e.target.closest('button');if(b){show(+b.dataset.i,true);if(innerWidth<900)scrollTo({top:0,behavior:'smooth'})}});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')show((cur+1)%7,-1);if(e.key==='ArrowLeft')show((cur+6)%7,1)});
+// real-time swipe: the day follows the finger, then commits or springs back
+let sx=0,sy=0,st=0,dx=0,lock=null;
+day.addEventListener('touchstart',e=>{if(sliding)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=performance.now();dx=0;lock=null},{passive:true});
+day.addEventListener('touchmove',e=>{if(sliding)return;const mx=e.touches[0].clientX-sx,my=e.touches[0].clientY-sy;
+if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=Math.abs(mx)>Math.abs(my)?'x':'y';
+if(lock==='x'){e.preventDefault();dx=mx;setX(dx)}},{passive:false});
+day.addEventListener('touchend',()=>{if(lock!=='x')return;lock=null;
+const v=Math.abs(dx)/(performance.now()-st),w=day.offsetWidth;
+if(Math.abs(dx)>w*.28||(v>.45&&Math.abs(dx)>30))show(dx<0?(cur+1)%7:(cur+6)%7,dx<0?-1:1);else setX(0,250)});
+day.addEventListener('touchcancel',()=>{lock=null;setX(0,250)});
 day.addEventListener('click',e=>{const c=e.target.closest('.chk');if(c)toggle(c.dataset.d,c.dataset.k)});
 show(today);stats();
 setInterval(()=>{if(cur===today)render(today)},60000);
