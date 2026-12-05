@@ -25,7 +25,8 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);--mute:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.5));--fill:light-dark(rgba(120,120,128,.12),rgba(120,120,128,.24));
 --glass:light-dark(rgba(255,255,255,.88),rgba(36,36,38,.88));--glassedge:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.12));
---work:light-dark(#3478f6,#4c8dff);--meal:light-dark(#f2a33a,#e9a440);--gym:light-dark(#2fb457,#3ccf6b);--movie:light-dark(#f2547a,#ff6b8b);--sleep:light-dark(#7d6bea,#9d8cf5);--chores:light-dark(#3ab4dc,#5cc8ec);--prayer:light-dark(#a88b62,#c2a57c);--free:light-dark(#c7c7cc,#5a5a5f);--wake:light-dark(#aeaeb2,#7c7c80)}
+/* Apple Reminders list colours */
+--work:#3b82f5;--meal:#f0a43c;--gym:#68ce6a;--movie:#eb5d7b;--sleep:#5d5cde;--chores:#89c2f8;--prayer:#c3a77a;--free:#747d85;--wake:#f8d74b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
@@ -47,10 +48,13 @@ h2{font:700 22px/1.2 -apple-system,"SF Pro Display",system-ui,sans-serif;margin:
 .now .next span{color:var(--mute)}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c)}
 ol{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:52px 4px 1fr;gap:12px;padding:12px 16px 12px 16px;position:relative;align-items:start}
-li+li::before{content:"";position:absolute;top:0;left:84px;right:0;border-top:.5px solid var(--sep)}
+li{display:grid;grid-template-columns:52px 30px 1fr;gap:12px;padding:12px 16px 12px 16px;position:relative;align-items:start}
+li+li::before{content:"";position:absolute;top:0;left:122px;right:0;border-top:.5px solid var(--sep)}
 li time{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums;padding-top:1px}
-li .bar{align-self:stretch;border-radius:2px;background:var(--c)}
+.ic{width:30px;height:30px;border-radius:50%;background:var(--c);display:grid;place-items:center;flex:none}
+.ic svg{width:17px;height:17px;fill:#fff;stroke:#fff;stroke-width:0;stroke-linecap:round;stroke-linejoin:round}
+.now .head{display:flex;align-items:center;gap:12px;margin:6px 0 10px}
+.now .head b{margin:0}
 li b{display:block;font-weight:600}
 li small{display:block;color:var(--mute);font-size:15px;margin-top:2px}
 li.on{background:color-mix(in srgb,var(--c) 12%,var(--card))}
@@ -59,7 +63,7 @@ li.on{background:color-mix(in srgb,var(--c) 12%,var(--card))}
 .stat{padding:14px 16px;border-left:.5px solid var(--sep)}
 .stat:first-child{border-left:0}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(3){border-left:0}.stat:nth-child(n+3){border-top:.5px solid var(--sep)}}
-li.task{grid-template-columns:52px 4px 1fr 44px}
+li.task{grid-template-columns:52px 30px 1fr 44px}
 .chk{all:unset;cursor:pointer;width:44px;height:44px;margin:-10px -10px -10px 0;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
 .chk i{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--mute);display:grid;place-items:center;transition:background .15s,border-color .15s}
 .chk svg{width:14px;height:14px;opacity:0;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -116,6 +120,22 @@ li.done b{color:var(--mute);text-decoration:line-through;text-decoration-thickne
 
 <script>
 {
+const IC={
+wake:'<circle cx="12" cy="12" r="4.2"/><path stroke-width="2" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+work:'<path d="M9 5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7h-1.8V5.8h-2.4V7H9z"/><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/>',
+meal:'<path fill="none" stroke-width="1.9" d="M7 3v6M5 3v4.5a2 2 0 0 0 4 0V3M7 9.5V21"/><path d="M16.5 3c-2 1-3 3.5-3 6.5V12h2.3v9h1.9V3z"/>',
+gym:'<rect x="1.5" y="9" width="2.2" height="6" rx="1.1"/><rect x="4.6" y="6.5" width="3" height="11" rx="1.5"/><rect x="7.6" y="11" width="8.8" height="2" rx="1"/><rect x="16.4" y="6.5" width="3" height="11" rx="1.5"/><rect x="20.3" y="9" width="2.2" height="6" rx="1.1"/>',
+chores:'<path d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5L5 11.8V19a1.5 1.5 0 0 0 1.5 1.5H10v-5h4v5h3.5A1.5 1.5 0 0 0 19 19v-7.2l.9.7a1 1 0 0 0 1.3-1.5z"/>',
+prayer:'<path d="M12 3c-.4 1.3-1 1.8-1 2.6C7.8 6.6 6 9 6 11.5h12c0-2.5-1.8-4.9-5-5.9 0-.8-.6-1.3-1-2.6z"/><rect x="5" y="12.5" width="14" height="8" rx="1"/><rect x="1.8" y="7" width="2.2" height="13.5" rx="1.1"/><rect x="20" y="7" width="2.2" height="13.5" rx="1.1"/><path fill="var(--c)" d="M10.2 20.5v-3.2a1.8 1.8 0 0 1 3.6 0v3.2z"/>',
+movie:'<rect x="2.5" y="4.5" width="19" height="13" rx="2.5"/><rect x="8" y="19" width="8" height="1.8" rx=".9"/><path fill="var(--c)" d="M10 8.3v5.4l4.6-2.7z"/>',
+sleep:'<path d="M20 14.6A8.3 8.3 0 0 1 9.4 4a8.3 8.3 0 1 0 10.6 10.6z"/>',
+free:'<path d="M12 2.5c.6 4.2 2.3 6 6.5 6.6-4.2.6-5.9 2.4-6.5 6.6-.6-4.2-2.3-6-6.5-6.6 4.2-.6 5.9-2.4 6.5-6.6z"/><path d="M18.5 14c.3 2 1.1 2.8 3 3.1-1.9.3-2.7 1.1-3 3.1-.3-2-1.1-2.8-3-3.1 1.9-.3 2.7-1.1 3-3.1z"/>',
+coffee:'<path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path fill="none" stroke-width="1.9" d="M16 9.5h1.5a2.5 2.5 0 0 1 0 5H16"/><rect x="3" y="20" width="14" height="1.6" rx=".8"/>',
+cart:'<path fill="none" stroke-width="1.9" d="M2.5 4h2.5l2.2 10.5h10.3l2-7.5H6.2"/><circle cx="9" cy="19" r="1.7"/><circle cx="17" cy="19" r="1.7"/>',
+bus:'<rect x="4.5" y="3" width="15" height="15" rx="3"/><rect x="5.5" y="17" width="3" height="4" rx="1"/><rect x="15.5" y="17" width="3" height="4" rx="1"/><rect fill="var(--c)" x="6.5" y="6" width="11" height="5.5" rx="1"/><circle fill="var(--c)" cx="8" cy="14.5" r="1.1"/><circle fill="var(--c)" cx="16" cy="14.5" r="1.1"/>',
+laundry:'<rect x="4" y="2.5" width="16" height="19" rx="3"/><circle fill="var(--c)" cx="12" cy="13.5" r="4.6"/><circle cx="12" cy="13.5" r="3"/><circle fill="var(--c)" cx="7.5" cy="5.8" r="1"/>'};
+const icName=b=>/coffee/i.test(b[2])?'coffee':/grocer|meat/i.test(b[2])?'cart':/bus/i.test(b[2])?'bus':/laundry/i.test(b[2])?'laundry':b[3];
+const ic=b=>`<span class="ic" style="--c:var(--${b[3]})"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[icName(b)]}</svg></span>`;
 const K={wake:'Wake up',work:'Work',meal:'Meals',free:'Free time',gym:'Gym',chores:'Chores',prayer:'Mosque',movie:'Movie night',sleep:'Sleep'};
 const work=(evening,dinner,late)=>[[8,9,'Wake up, get ready','wake','Up between 8:00 and 8:30'],[9,12,'Work','work','3 hours'],[12,14,'Lunch break','meal','1–2 hours, depending on cooking'],[14,17,'Work','work','3 hours'],[17,18,'Free time','free','Unwind after work'],evening,[20,22,dinner,'meal','Back home, wind down'],late,[24,25,'Bed','sleep','Asleep between 12 and 1']];
 const gym=[18,20,'Gym','gym','About 2 hours'];
@@ -168,9 +188,9 @@ function render(i){
 const d=D[i],h=hourNow(),isT=i===today,k=isT?d[3].findIndex(b=>b[0]<=h&&h<b[1]):-1;
 let html=`<p class="cap">${isT?'Today':i===(today+1)%7?'Tomorrow':''}</p><h1>${d[1]}</h1><p class="sub">${SUB[d[2]]}</p>`;
 if(k>=0){const b=d[3][k],nx=d[3][k+1],p=Math.round((h-b[0])/(b[1]-b[0])*100),m=Math.max(1,Math.round((b[1]-h)*60));
-html+=`<div class="card now" style="--c:var(--${b[3]==='free'?'work':b[3]})"><span class="lbl">Now</span><b>${esc(b[2])}</b><div class="prog"><i style="width:${p}%"></i></div><div class="meta"><span>${t(b[0])}–${t(b[1])}</span><span>${dur(m)} left</span></div>${nx?`<div class="next" style="--c:var(--${nx[3]})"><span class="dot"></span><span>Next</span><strong>${esc(nx[2])}</strong><span>at ${t(nx[0])}</span></div>`:''}</div>`}
+html+=`<div class="card now" style="--c:var(--${b[3]==='free'?'work':b[3]})"><span class="lbl">Now</span><div class="head">${ic(b)}<b>${esc(b[2])}</b></div><div class="prog"><i style="width:${p}%"></i></div><div class="meta"><span>${t(b[0])}–${t(b[1])}</span><span>${dur(m)} left</span></div>${nx?`<div class="next" style="--c:var(--${nx[3]})"><span class="dot"></span><span>Next</span><strong>${esc(nx[2])}</strong><span>at ${t(nx[0])}</span></div>`:''}</div>`}
 const date=ymd(dateFor(i)),dm=done[date]||{};
-html+=`<h2>Schedule</h2><div class="card"><ol>`+d[3].map((b,j)=>{const c=CHECK.has(b[3]),x=c&&dm[b[0]];return `<li class="${j===k?'on ':''}${c?'task ':''}${x?'done':''}" style="--c:var(--${b[3]})"><time>${t(b[0])}</time><div class="bar"></div><div><b>${esc(b[2])}${j===k?'<span class="pill">Now</span>':''}</b><small>${t(b[0])}–${t(b[1])} · ${dur(Math.round((b[1]-b[0])*60))}${b[4]?' · '+esc(b[4]):''}</small></div>${c?`<button class="chk" data-d="${date}" data-k="${b[0]}" role="checkbox" aria-checked="${!!x}" aria-label="${esc(b[2])} done"><i><svg viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.5L11 4.5"/></svg></i></button>`:''}</li>`}).join('')+`</ol></div><p class="saved">${mode==='sync'?'Check-offs sync across your devices.':'Check-offs are saved on this device.'}</p>`;
+html+=`<h2>Schedule</h2><div class="card"><ol>`+d[3].map((b,j)=>{const c=CHECK.has(b[3]),x=c&&dm[b[0]];return `<li class="${j===k?'on ':''}${c?'task ':''}${x?'done':''}" style="--c:var(--${b[3]})"><time>${t(b[0])}</time>${ic(b)}<div><b>${esc(b[2])}${j===k?'<span class="pill">Now</span>':''}</b><small>${t(b[0])}–${t(b[1])} · ${dur(Math.round((b[1]-b[0])*60))}${b[4]?' · '+esc(b[4]):''}</small></div>${c?`<button class="chk" data-d="${date}" data-k="${b[0]}" role="checkbox" aria-checked="${!!x}" aria-label="${esc(b[2])} done"><i><svg viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.5L11 4.5"/></svg></i></button>`:''}</li>`}).join('')+`</ol></div><p class="saved">${mode==='sync'?'Check-offs sync across your devices.':'Check-offs are saved on this device.'}</p>`;
 day.innerHTML=html;
 }
 function show(i,anim){
