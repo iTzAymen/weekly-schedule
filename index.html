@@ -510,17 +510,21 @@ setInterval(()=>{if(appToday()!==today)location.reload();else if(view==='today'&
 
 /* ---------- sync (Supabase) ---------- */
 const CFG=window.MYWEEK_CONFIG||{},hasCfg=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
-let sb=null,user=null,syncMsg='',pushT={};
+let sb=null,user=null,syncMsg='',pushT={},pendingEmail='';
 function renderSync(){$('syncSide').innerHTML=`<span style="width:8px;height:8px;border-radius:50%;background:${user?'var(--gym)':'var(--free)'}"></span>${user?'Synced · '+esc(user.email):hasCfg?'Sign in to sync':'Sync not set up'}`}
 $('syncSide').addEventListener('click',openAcct);
 function openAcct(){
 const dlg=$('acctDlg');
 if(!hasCfg)dlg.innerHTML=`<h2 style="margin:0 0 8px">Sync</h2><p class="small" style="font-size:15px">Sync isn’t set up yet, so your days are saved on this device only. Once a Supabase project is added to config.js, you can sign in here on each device.</p><form method="dialog"><button class="btn" style="width:100%;margin-top:14px">OK</button></form>`;
 else if(user)dlg.innerHTML=`<h2 style="margin:0 0 8px">Sync</h2><p class="small" style="font-size:15px">Signed in as <b>${esc(user.email)}</b>. Your days sync with every device you sign in on.</p>${syncMsg?`<p class="small">${esc(syncMsg)}</p>`:''}<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" type="button" id="signOut" style="flex:1;background:var(--card2);color:var(--ink)">Sign out</button><form method="dialog" style="flex:1"><button class="btn" style="width:100%">Done</button></form></div>`;
-else dlg.innerHTML=`<h2 style="margin:0 0 8px">Sign in to sync</h2><p class="small" style="font-size:15px">Enter your email and you’ll get a sign-in link. Do the same on your other devices.</p><form id="signIn"><label for="email" class="lbl">Email</label><input id="email" type="email" autocomplete="email" required><button class="btn" style="width:100%">Send link</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<form method="dialog"><button class="link" style="margin-top:14px">Cancel</button></form>`;
+else if(pendingEmail)dlg.innerHTML=`<h2 style="margin:0 0 8px">Enter the code</h2><p class="small" style="font-size:15px">We emailed a sign-in code to <b>${esc(pendingEmail)}</b>. Type it here. On iPhone the home screen app can’t use the email link, so use the code.</p><form id="codeForm"><label for="code" class="lbl">Code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" required><button class="btn" style="width:100%">Sign in</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<div style="display:flex;justify-content:space-between;margin-top:14px"><button class="link" type="button" id="otherEmail">Use another email</button><form method="dialog"><button class="link">Cancel</button></form></div>`;
+else dlg.innerHTML=`<h2 style="margin:0 0 8px">Sign in to sync</h2><p class="small" style="font-size:15px">Enter your email and we’ll send you a sign-in code. Do the same on your other devices.</p><form id="signIn"><label for="email" class="lbl">Email</label><input id="email" type="email" autocomplete="email" required><button class="btn" style="width:100%">Send code</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<form method="dialog"><button class="link" style="margin-top:14px">Cancel</button></form>`;
 if(!dlg.open)dlg.showModal();
-const f=$('signIn');if(f)f.addEventListener('submit',async ev=>{ev.preventDefault();syncMsg='Sending…';openAcct();
-try{const{error}=await sb.auth.signInWithOtp({email:$('email')?.value||ev.target.email.value,options:{emailRedirectTo:location.origin+location.pathname}});syncMsg=error?'Could not send the link: '+error.message:'Check your email and open the link on this device.'}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
+const f=$('signIn');if(f)f.addEventListener('submit',async ev=>{ev.preventDefault();const email=$('email').value.trim();syncMsg='Sending…';openAcct();
+try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)syncMsg='Could not send the code: '+error.message;else{pendingEmail=email;syncMsg=''}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
+const cf=$('codeForm');if(cf)cf.addEventListener('submit',async ev=>{ev.preventDefault();const token=$('code').value.replace(/\s/g,'');syncMsg='Checking…';openAcct();
+try{const{data,error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:'email'});if(error)syncMsg='That code didn’t work: '+error.message;else{user=data.user;pendingEmail='';syncMsg='';$('acctDlg').close();pull();render();return}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
+const oe=$('otherEmail');if(oe)oe.addEventListener('click',()=>{pendingEmail='';syncMsg='';openAcct()});
 const so=$('signOut');if(so)so.addEventListener('click',async()=>{await sb.auth.signOut();user=null;syncMsg='';$('acctDlg').close();render()});
 }
 function queuePush(d){if(!user)return;clearTimeout(pushT[d]);pushT[d]=setTimeout(()=>push(d),800)}
