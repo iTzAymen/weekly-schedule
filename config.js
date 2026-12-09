@@ -1,0 +1,6 @@
+// Sync settings. Leave both empty to keep everything on this device only.
+// To sync between devices, paste your Supabase project's URL and anon (public) key here.
+window.MYWEEK_CONFIG = {
+  supabaseUrl: '',
+  supabaseAnonKey: ''
+};
