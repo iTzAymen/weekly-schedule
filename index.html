@@ -470,19 +470,22 @@ const dn=T.filter(x=>(r.done||{})['t:'+x.id]).length;
 return `<section class="card todos" aria-label="To-dos"><div class="hd"><span>To-dos · ${dn} of ${T.length}</span><span>No set time</span></div>${T.map(x=>{const id='t:'+x.id,done=(r.done||{})[id];return `<div class="todo${done?' done':''}" style="--c:var(--${CATV[x.cat]||'task'})"><button class="chk" type="button" data-act="tick" data-id="${id}" role="checkbox" aria-checked="${!!done}" aria-label="${esc(x.name)} done"><i>${TICK}</i></button><button class="nm" type="button" data-act="edittask" data-tid="${x.id}">${esc(x.name)}</button>${x.from&&!done?`<span class="from">from ${PLAN[wd(x.from)][1].slice(0,3)}</span>`:''}</div>`}).join('')}</section>`;
 }
 function timeline(d,B,r,isT,h,k,run){
+// the hour scale stretches where short blocks need room, so blocks never squash or drift off their hours
 const PXH=56,vis=B.filter(b=>!b.skip),st=Math.floor(Math.min(...vis.map(b=>b.s))),en=Math.ceil(Math.max(...vis.map(b=>b.e)));
-let o='',low=-1e9;
-for(let x=st;x<=en;x++)o+=`<span class="hr" style="top:${(x-st)*PXH}px">${String(x%24).padStart(2,'0')}</span><span class="ln" style="top:${(x-st)*PXH}px"></span>`;
+const pts=[[st,0]];let y=0,last=st;
+for(const b of vis){const s0=Math.max(b.s,last);if(s0>last){y+=(s0-last)*PXH;pts.push([s0,y])}const H=Math.max(b.kind==='free'?26:48,(b.e-s0)*PXH);y+=H;last=Math.max(last,b.e);pts.push([last,y])}
+const Y=v=>{if(v<=st)return (v-st)*PXH;for(let i=1;i<pts.length;i++){const[t0,y0]=pts[i-1],[t1,y1]=pts[i];if(v<=t1)return t1>t0?y0+(v-t0)/(t1-t0)*(y1-y0):y1}const[tl,yl]=pts[pts.length-1];return yl+(v-tl)*PXH};
+let o='';
+for(let x=st;x<=en;x++)o+=`<span class="hr" style="top:${Y(x)}px">${String(x%24).padStart(2,'0')}</span><span class="ln" style="top:${Y(x)}px"></span>`;
 B.forEach((b,j)=>{
 if(b.skip)return;
-const x=CHECK.has(b.kind)&&(r.done||{})[b.id],raw=(b.e-b.s)*PXH-4;
-if(b.kind==='free'){const y=Math.max((b.s-st)*PXH+2,low),hh=Math.max(22,(b.e-st)*PXH-2-y);o+=`<div class="tfree" style="top:${y}px;height:${hh}px"><i></i>${esc(b.label)} · ${dur(b.e-b.s)}</div>`;low=y+hh+4;return}
-const y=Math.max((b.s-st)*PXH+2,low),hh=Math.max(44,raw);low=y+hh+4;
+const x=CHECK.has(b.kind)&&(r.done||{})[b.id],top=Y(b.s)+2,hh=Y(b.e)-Y(b.s)-4;
+if(b.kind==='free'){o+=`<div class="tfree" style="top:${top}px;height:${hh}px"><i></i>${esc(b.label)} · ${dur(b.e-b.s)}</div>`;return}
 const sub=`${t(b.s)}–${t(b.e)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
-o+=`<div class="tb${j===k?' on':''}${x?' done':''}${hh<=48?' short':''}" style="top:${y}px;height:${hh}px;--c:var(--${kc(b)})"><span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div></div>`;
+o+=`<div class="tb${j===k?' on':''}${x?' done':''}${hh<=48?' short':''}" style="top:${top}px;height:${hh}px;--c:var(--${kc(b)})"><span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div></div>`;
 });
-if(isT&&h>=st&&h<=en)o+=`<div class="nowl" style="top:${(h-st)*PXH}px"><span>${t(h)}</span></div>`;
-return `<div class="tl" style="height:${Math.max((en-st)*PXH+8,low)}px">${o}</div>`;
+if(isT&&h>=st&&h<=en)o+=`<div class="nowl" style="top:${Y(h)}px"><span>${t(h)}</span></div>`;
+return `<div class="tl" style="height:${Y(en)+8}px">${o}</div>`;
 }
 function weekGrid(ws){
 const PX=matchMedia('(min-width:900px)').matches?40:34,st=8,en=25,h=hourNow();
