@@ -49,14 +49,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .strip [aria-pressed=true] .l{color:var(--ink)}
 /* list rows */
 ol.list{list-style:none;margin:0;padding:0}
-ol.list li{display:grid;grid-template-columns:52px 30px minmax(0,1fr) auto;gap:12px;padding:11px 16px;position:relative;align-items:center}
-ol.list li+li::before{content:"";position:absolute;top:0;left:122px;right:0;border-top:.5px solid var(--sep)}
+ol.list>li{display:grid;grid-template-columns:52px 30px minmax(0,1fr) auto;gap:12px;padding:11px 16px;position:relative;align-items:center}
+ol.list>li+li::before{content:"";position:absolute;top:0;left:122px;right:0;border-top:.5px solid var(--sep)}
 .tm{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums;display:flex;flex-direction:column;line-height:1.2}
 .tm s{font-size:12px;opacity:.75}
 .moved .tm b{color:var(--ink);font-weight:600}
 li b.t{display:block;font-weight:600}
 li small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
-li.on{background:color-mix(in srgb,var(--c) 14%,var(--card))}
+ol.list>li.on{background:color-mix(in srgb,var(--c) 14%,var(--card))}
 li.skip{opacity:.45}
 li.done b.t{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1px}
 .ic{width:30px;height:30px;border-radius:50%;background:var(--c);display:grid;place-items:center;flex:none}
@@ -184,6 +184,16 @@ dialog input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border
 .tb .chk{margin:-8px -10px 0 0}
 .tb.done .chk i{background:var(--c);border-color:var(--c)}.tb.done .chk svg{opacity:1}
 .tb.short .cap2{padding:0;align-items:center}
+.subs{list-style:none;margin:6px 0 0;padding:0}
+.subs li{display:flex;align-items:center;gap:8px;min-height:30px;font-size:15px}
+.subs li .chk{width:30px;height:30px;margin:0 0 0 -4px}.subs li .chk i{width:20px;height:20px}
+.subs li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subs li small{flex:none}
+.subs li.done span{color:var(--mute);text-decoration:line-through}
+.subs li.done .chk i{background:var(--c);border-color:var(--c)}.subs li.done .chk svg{opacity:1}
+.subs li.on span{font-weight:600}
+.tb.grp .txt{display:block}
+ol.list li.grp{align-items:start}
 .tfree{position:absolute;left:62px;right:0;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
 .tfree i{width:44px;display:flex;justify-content:center;align-self:stretch}.tfree i::before{content:"";border-left:2px dashed var(--sep)}
 .nowl{position:absolute;left:0;right:0;height:0;z-index:2;pointer-events:none}
@@ -279,7 +289,7 @@ const PLAN=[
 ['Tue','Tuesday','Workday · Rest',work([18,20,'Free time','free',''],'Dinner, dishes',free)],
 ['Wed','Wednesday','Workday · Gym',work(gym,'Shower, dinner, dishes',free)],
 ['Thu','Thursday','Workday · Movie night',work([18,20,'Movie night','movie','No gym today'],'Dinner, dishes',[22,24,'Movie night continues / free','movie',''])],
-['Fri','Friday','Chores · Mosque · Gym',[[8,9,'Wake up, slow morning','wake','No work today'],[9,10,'Coffee outside','free','Ease into the day'],[10,11,'Grocery shopping','chores','Straight from coffee'],[11,11.5,'Sort the groceries','chores','Fridge and containers'],[11.5,12,'Start the laundry machine','chores','Runs while you are out'],[12,12.5,'Quick lunch','meal','Before the bus'],[12.5,13,'Bus to the mosque','prayer','Leave at 12:30'],[13,14,'Jumua prayer','prayer','Starts at 1 PM'],[14,15,'Meat & extra groceries, head home','chores','Home around 3 PM'],[15,17,'Clean the house','chores','Sweep, vacuum, wipe the floors, take out the trash'],[17,18,'Free time','free',''],gym,[20,22,'Shower, dinner, dishes','meal',''],[22,24,'Free time','free','2 hours before bed'],[24,25,'Bed','sleep','Asleep between 12 and 1']]],
+['Fri','Friday','Chores · Mosque · Gym',[[8,9,'Wake up, slow morning','wake','No work today'],[9,10,'Coffee outside','free','Ease into the day'],[10,11,'Grocery shopping','chores','Straight from coffee'],[11,11.5,'Sort the groceries','chores','Fridge and containers'],[11.5,12,'Start the laundry machine','chores','Runs while you are out'],[12,12.5,'Quick lunch','meal','Before you leave'],[12.5,14,'Jumua prayer','prayer','Bus at 12:30, prayer at 1 PM'],[14,15,'Meat & extra groceries, head home','chores','Home around 3 PM'],[15,17,'Clean the house','chores','Sweep, vacuum, wipe the floors, take out the trash'],[17,18,'Free time','free',''],gym,[20,22,'Shower, dinner, dishes','meal',''],[22,24,'Free time','free','2 hours before bed'],[24,25,'Bed','sleep','Asleep between 12 and 1']]],
 ['Sat','Saturday','Rest day',wkend([18,20,'Free time / go out','free','Evening open'],'Dinner, dishes')],
 ['Sun','Sunday','Workday · Gym',work(gym,'Shower, dinner, dishes',free)]];
 PLAN.forEach(d=>{d[3]=d[3].reduce((a,b)=>{const p=a[a.length-1];if(p&&p[2]===b[2]&&p[1]===b[0]){p[1]=b[1];p[4]=p[4]||b[4]}else a.push([...b]);return a},[])});
@@ -445,7 +455,9 @@ html+=`<section class="card now" style="--c:var(--${b.kind==='free'?'work':b.kin
 }
 html+=todoCard(d,r);
 if(dview==='timeline'){day.innerHTML=html+timeline(d,B,r,isT,h,k,run);return}
-html+=`<h2>Schedule</h2><div class="card"><ol class="list">`+B.map((b,j)=>{
+html+=`<h2>Schedule</h2><div class="card"><ol class="list">`+grouped(B,true).map(b=>{
+if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,on=isT&&b.s<=h&&h<b.e;return `<li class="grp${on?' on':''}" style="--c:var(--${b.kind})"><span class="tm">${t(b.s)}</span>${ic({kind:b.kind,label:''})}<div><b class="t">${b.label}${on?'<span class="pill">Now</span>':''}</b><small>${dur(b.e-b.s)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div><span></span></li>`}
+const j=B.indexOf(b);
 const c=CHECK.has(b.kind),x=c&&r.done&&r.done[b.id],moved=Math.abs(b.s-b.ps)>1/120,S=(r.sess||{})[b.id];
 const tm=moved?`<span class="tm"><b>${t(b.s)}</b><s>${t(b.ps)}</s></span>`:`<span class="tm">${t(b.s)}</span>`;
 let sub=b.skip?'Skipped to keep bedtime':dur(b.e-b.s);
@@ -458,6 +470,16 @@ else if(c&&!b.skip)right=`<button class="chk" type="button" data-act="tick" data
 return `<li class="${j===k?'on ':''}${b.skip?'skip ':''}${x?'done ':''}${moved?'moved':''}" style="--c:var(--${kc(b)})">${tm}${ic(b)}<div><b class="t"${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}${j===k?'<span class="pill">Now</span>':''}</b><small>${sub}</small></div>${right}</li>`}).join('')+'</ol></div>';
 day.innerHTML=html;
 }
+// back-to-back chores (or the bus and the prayer) show as one block with subtasks
+const GROUP={chores:'Chores',prayer:'Mosque'};
+function grouped(B,keepSkip){
+const out=[];
+for(const b of B){if(b.skip){if(keepSkip)out.push(b);continue}const p=out[out.length-1];
+if(GROUP[b.kind]&&!b.task&&p&&p.kind===b.kind&&Math.abs(p.e-b.s)<1e-6){if(!p.group)out[out.length-1]={group:true,kind:b.kind,label:GROUP[b.kind],s:p.s,e:b.e,items:[p,b]};else{p.items.push(b);p.e=b.e}}
+else out.push(b)}
+return out;
+}
+function subList(g,r,h,isT){return `<ul class="subs">${g.items.map(b=>{const x=(r.done||{})[b.id],on=isT&&b.s<=h&&h<b.e;return `<li class="${x?'done ':''}${on?'on':''}"><button class="chk" type="button" data-act="tick" data-id="${b.id}" role="checkbox" aria-checked="${!!x}" aria-label="${esc(b.label)} done"><i>${TICK}</i></button><span>${esc(b.label)}</span><small class="mute">${t(b.s)}</small></li>`}).join('')}</ul>`}
 function rightCtl(b,r,isT,run,x){
 const S=(r.sess||{})[b.id];
 if(b.kind==='work'&&isT&&!x&&!b.skip)return b.id===run?`<button class="btn2" type="button" data-act="open" data-id="${b.id}">Now · ${dur(el(S)/3600e3)}</button>`:`<button class="btn2" type="button" data-act="start" data-id="${b.id}">${PLAY}${S&&S.acc?'Resume':'Start'}</button>`;
@@ -471,18 +493,22 @@ return `<section class="card todos" aria-label="To-dos"><div class="hd"><span>To
 }
 function timeline(d,B,r,isT,h,k,run){
 // the hour scale stretches where short blocks need room, so blocks never squash or drift off their hours
-const PXH=56,vis=B.filter(b=>!b.skip),st=Math.floor(Math.min(...vis.map(b=>b.s))),en=Math.ceil(Math.max(...vis.map(b=>b.e)));
+const PXH=56,vis=grouped(B),st=Math.floor(Math.min(...vis.map(b=>b.s))),en=Math.ceil(Math.max(...vis.map(b=>b.e)));
+const minH=b=>b.group?40+b.items.length*30:b.kind==='free'?26:48;
 const pts=[[st,0]];let y=0,last=st;
-for(const b of vis){const s0=Math.max(b.s,last);if(s0>last){y+=(s0-last)*PXH;pts.push([s0,y])}const H=Math.max(b.kind==='free'?26:48,(b.e-s0)*PXH);y+=H;last=Math.max(last,b.e);pts.push([last,y])}
+for(const b of vis){const s0=Math.max(b.s,last);if(s0>last){y+=(s0-last)*PXH;pts.push([s0,y])}const H=Math.max(minH(b),(b.e-s0)*PXH);y+=H;last=Math.max(last,b.e);pts.push([last,y])}
 const Y=v=>{if(v<=st)return (v-st)*PXH;for(let i=1;i<pts.length;i++){const[t0,y0]=pts[i-1],[t1,y1]=pts[i];if(v<=t1)return t1>t0?y0+(v-t0)/(t1-t0)*(y1-y0):y1}const[tl,yl]=pts[pts.length-1];return yl+(v-tl)*PXH};
 let o='';
 for(let x=st;x<=en;x++)o+=`<span class="hr" style="top:${Y(x)}px">${String(x%24).padStart(2,'0')}</span><span class="ln" style="top:${Y(x)}px"></span>`;
-B.forEach((b,j)=>{
-if(b.skip)return;
-const x=CHECK.has(b.kind)&&(r.done||{})[b.id],top=Y(b.s)+2,hh=Y(b.e)-Y(b.s)-4;
+const cur=isT?vis.find(b=>b.s<=h&&h<b.e):null;
+vis.forEach(b=>{
+const top=Y(b.s)+2,hh=Y(b.e)-Y(b.s)-4;
+if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,all=n===b.items.length;
+o+=`<div class="tb grp${b===cur?' on':''}${all?' done':''}" style="top:${top}px;height:${hh}px;--c:var(--${b.kind})"><span class="cap2">${ic({kind:b.kind,label:''})}</span><div class="txt"><b>${b.label}</b><small>${t(b.s)}–${t(b.e)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div></div>`;return}
+const x=CHECK.has(b.kind)&&(r.done||{})[b.id];
 if(b.kind==='free'){o+=`<div class="tfree" style="top:${top}px;height:${hh}px"><i></i>${esc(b.label)} · ${dur(b.e-b.s)}</div>`;return}
 const sub=`${t(b.s)}–${t(b.e)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
-o+=`<div class="tb${j===k?' on':''}${x?' done':''}${hh<=48?' short':''}" style="top:${top}px;height:${hh}px;--c:var(--${kc(b)})"><span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div></div>`;
+o+=`<div class="tb${b===cur?' on':''}${x?' done':''}${hh<=48?' short':''}" style="top:${top}px;height:${hh}px;--c:var(--${kc(b)})"><span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div></div>`;
 });
 if(isT&&h>=st&&h<=en)o+=`<div class="nowl" style="top:${Y(h)}px"><span>${t(h)}</span></div>`;
 return `<div class="tl" style="height:${Y(en)+8}px">${o}</div>`;
