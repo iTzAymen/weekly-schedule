@@ -12,3 +12,5 @@ create policy "own days: read"   on public.days for select using (auth.uid() = u
 create policy "own days: insert" on public.days for insert with check (auth.uid() = user_id);
 create policy "own days: update" on public.days for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own days: delete" on public.days for delete using (auth.uid() = user_id);
+-- signed-in users need table access (the policies above still limit them to their own rows)
+grant select, insert, update, delete on public.days to authenticated;
