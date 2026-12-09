@@ -510,21 +510,30 @@ setInterval(()=>{if(appToday()!==today)location.reload();else if(view==='today'&
 
 /* ---------- sync (Supabase) ---------- */
 const CFG=window.MYWEEK_CONFIG||{},hasCfg=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
-let sb=null,user=null,syncMsg='',pushT={},pendingEmail='';
+let sb=null,user=null,syncMsg='',pushT={},pendingEmail='',handoff='';
+// iPhone home screen apps don't share sign-ins with Safari, where email links open.
+// So Safari hands the sign-in over as a code that you paste into the app.
+const fromLink=/access_token|refresh_token/.test(location.hash)||/[?&]code=/.test(location.search);
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 function renderSync(){$('syncSide').innerHTML=`<span style="width:8px;height:8px;border-radius:50%;background:${user?'var(--gym)':'var(--free)'}"></span>${user?'Synced · '+esc(user.email):hasCfg?'Sign in to sync':'Sync not set up'}`}
 $('syncSide').addEventListener('click',openAcct);
 function openAcct(){
 const dlg=$('acctDlg');
-if(!hasCfg)dlg.innerHTML=`<h2 style="margin:0 0 8px">Sync</h2><p class="small" style="font-size:15px">Sync isn’t set up yet, so your days are saved on this device only. Once a Supabase project is added to config.js, you can sign in here on each device.</p><form method="dialog"><button class="btn" style="width:100%;margin-top:14px">OK</button></form>`;
+if(handoff)dlg.innerHTML=`<h2 style="margin:0 0 8px">Finish in the app</h2><p class="small" style="font-size:15px">You’re signed in here in Safari. To sign in the My Week app on your home screen, copy this code, open the app, tap the person icon and paste it.</p><input id="hcode" readonly value="${esc(handoff)}" style="font-family:ui-monospace,monospace"><button class="btn" type="button" id="hcopy" style="width:100%">Copy code</button>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<form method="dialog"><button class="link" style="margin-top:14px">Stay signed in here instead</button></form>`;
+else if(!hasCfg)dlg.innerHTML=`<h2 style="margin:0 0 8px">Sync</h2><p class="small" style="font-size:15px">Sync isn’t set up yet, so your days are saved on this device only. Once a Supabase project is added to config.js, you can sign in here on each device.</p><form method="dialog"><button class="btn" style="width:100%;margin-top:14px">OK</button></form>`;
 else if(user)dlg.innerHTML=`<h2 style="margin:0 0 8px">Sync</h2><p class="small" style="font-size:15px">Signed in as <b>${esc(user.email)}</b>. Your days sync with every device you sign in on.</p>${syncMsg?`<p class="small">${esc(syncMsg)}</p>`:''}<div style="display:flex;gap:10px;margin-top:14px"><button class="btn" type="button" id="signOut" style="flex:1;background:var(--card2);color:var(--ink)">Sign out</button><form method="dialog" style="flex:1"><button class="btn" style="width:100%">Done</button></form></div>`;
-else if(pendingEmail)dlg.innerHTML=`<h2 style="margin:0 0 8px">Enter the code</h2><p class="small" style="font-size:15px">We emailed a sign-in code to <b>${esc(pendingEmail)}</b>. Type it here. On iPhone the home screen app can’t use the email link, so use the code.</p><form id="codeForm"><label for="code" class="lbl">Code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" required><button class="btn" style="width:100%">Sign in</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<div style="display:flex;justify-content:space-between;margin-top:14px"><button class="link" type="button" id="otherEmail">Use another email</button><form method="dialog"><button class="link">Cancel</button></form></div>`;
-else dlg.innerHTML=`<h2 style="margin:0 0 8px">Sign in to sync</h2><p class="small" style="font-size:15px">Enter your email and we’ll send you a sign-in code. Do the same on your other devices.</p><form id="signIn"><label for="email" class="lbl">Email</label><input id="email" type="email" autocomplete="email" required><button class="btn" style="width:100%">Send code</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<form method="dialog"><button class="link" style="margin-top:14px">Cancel</button></form>`;
+else if(pendingEmail)dlg.innerHTML=`<h2 style="margin:0 0 8px">Check your email</h2><p class="small" style="font-size:15px">We sent a sign-in link to <b>${esc(pendingEmail)}</b>.${standalone&&isIOS?' Tap it: it opens in Safari and shows a code. Copy that code and paste it here.':' Open it on this device, or paste a code here.'}</p><form id="codeForm"><label for="code" class="lbl">Code</label><input id="code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required><button class="btn" style="width:100%">Sign in</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<div style="display:flex;justify-content:space-between;margin-top:14px"><button class="link" type="button" id="otherEmail">Use another email</button><form method="dialog"><button class="link">Cancel</button></form></div>`;
+else dlg.innerHTML=`<h2 style="margin:0 0 8px">Sign in to sync</h2><p class="small" style="font-size:15px">Enter your email and we’ll send you a sign-in link. Do the same on your other devices.</p><form id="signIn"><label for="email" class="lbl">Email</label><input id="email" type="email" autocomplete="email" required><button class="btn" style="width:100%">Send link</button></form>${syncMsg?`<p class="small" style="margin-top:10px">${esc(syncMsg)}</p>`:''}<form method="dialog"><button class="link" style="margin-top:14px">Cancel</button></form>`;
 if(!dlg.open)dlg.showModal();
 const f=$('signIn');if(f)f.addEventListener('submit',async ev=>{ev.preventDefault();const email=$('email').value.trim();syncMsg='Sending…';openAcct();
-try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)syncMsg='Could not send the code: '+error.message;else{pendingEmail=email;syncMsg=''}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
+try{const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});if(error)syncMsg='Could not send the link: '+error.message;else{pendingEmail=email;syncMsg=''}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
 const cf=$('codeForm');if(cf)cf.addEventListener('submit',async ev=>{ev.preventDefault();const token=$('code').value.replace(/\s/g,'');syncMsg='Checking…';openAcct();
-try{const{data,error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:'email'});if(error)syncMsg='That code didn’t work: '+error.message;else{user=data.user;pendingEmail='';syncMsg='';$('acctDlg').close();pull();render();return}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
+try{const{data,error}=/^\d{6,10}$/.test(token)?await sb.auth.verifyOtp({email:pendingEmail,token,type:'email'}):await sb.auth.refreshSession({refresh_token:token});if(error)syncMsg='That code didn’t work: '+error.message;else{user=data.user;pendingEmail='';syncMsg='';$('acctDlg').close();pull();render();return}}catch(err){syncMsg='Could not reach the sync service.'}openAcct()});
 const oe=$('otherEmail');if(oe)oe.addEventListener('click',()=>{pendingEmail='';syncMsg='';openAcct()});
+const hc=$('hcopy');if(hc)hc.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(handoff)}catch(e){$('hcode').select()}
+// sign Safari out locally (without revoking) so the app is the one that uses this sign-in
+await sb.auth.signOut({scope:'local'});user=null;handoff='';syncMsg='';dlg.innerHTML=`<h2 style="margin:0 0 8px">Copied</h2><p class="small" style="font-size:15px">Now open My Week from your home screen, tap the person icon and paste the code.</p><form method="dialog"><button class="btn" style="width:100%;margin-top:14px">OK</button></form>`;render()});
 const so=$('signOut');if(so)so.addEventListener('click',async()=>{await sb.auth.signOut();user=null;syncMsg='';$('acctDlg').close();render()});
 }
 function queuePush(d){if(!user)return;clearTimeout(pushT[d]);pushT[d]=setTimeout(()=>push(d),800)}
@@ -546,6 +555,7 @@ sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey);
 const{data}=await sb.auth.getSession();user=data.session?data.session.user:null;
 sb.auth.onAuthStateChange((_e,session)=>{const was=user;user=session?session.user:null;if(user&&!was){pull()}renderSync()});
 if(user)pull();renderSync();
+if(user&&fromLink&&isIOS&&!standalone){handoff=data.session.refresh_token;openAcct()}
 };
 document.head.appendChild(s);
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
