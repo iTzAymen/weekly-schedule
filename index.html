@@ -368,6 +368,15 @@ return B;
 function insertTask(B,x){
 const at=x.time,L=x.dur||.5;
 const blk={id:'t:'+x.id,s:at,e:at+L,ps:at,pe:at+L,label:x.name,kind:'task',cat:x.cat||'errand',note:'',fixed:true,cut:0,skip:false,task:x};
+// "replaces": whatever it overlaps (say dinner when you go out) gives way instead of moving later
+if(x.replace??(x.cat==='social')){
+const end=at+L;let i=B.findIndex(b=>b.s>=at-1e-9);if(i<0)i=B.length;
+for(const b of B){if(b.fixed||b.skip||b.e<=at+1e-9||b.s>=end-1e-9)continue;
+if(b.s>=at-1e-9&&b.e<=end+1e-9){b.skip=true;b.repl=x.name}
+else if(b.s<at){if(b.e>end){const rest={...b,id:b.id+'+',s:end,ps:end,pe:b.pe,cut:0};B.splice(B.indexOf(b)+1,0,rest)}b.cut+=b.e-at;b.e=at}
+else{b.cut+=end-b.s;b.s=end}}
+i=B.findIndex(b=>b.s>=at-1e-9&&!(b.skip&&b.repl));if(i<0)i=B.length;
+B.splice(i,0,blk);B.sort((a,b)=>a.s-b.s||(a.skip?-1:1));return}
 let i=B.findIndex(b=>!b.skip&&!b.fixed&&b.s<at-1e-9&&at<b.e-1e-9);
 if(i>=0){const b=B[i],rest={...b,id:b.id+'+',s:at,e:b.e,ps:at,pe:b.pe,cut:0,note:'Continues after '+x.name,cont:true};b.e=at;B.splice(i+1,0,blk,rest);shift(B,i+2,at+L);rest.ps=rest.s;return}
 i=B.findIndex(b=>b.s>=at-1e-9);if(i<0)i=B.length;
@@ -461,7 +470,7 @@ if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,on=isT&&b.s<=h&
 const j=B.indexOf(b);
 const c=CHECK.has(b.kind),x=c&&r.done&&r.done[b.id],moved=Math.abs(b.s-b.ps)>1/120,S=(r.sess||{})[b.id];
 const tm=moved?`<span class="tm"><b>${t(b.s)}</b><s>${t(b.ps)}</s></span>`:`<span class="tm">${t(b.s)}</span>`;
-let sub=b.skip?'Skipped to keep bedtime':dur(b.e-b.s);
+let sub=b.skip?(b.repl?'Replaced by '+esc(b.repl):'Skipped to keep bedtime'):dur(b.e-b.s);
 if(b.cut>1/120&&!b.skip)sub+=` · ${dur(b.cut)} shorter`;
 if(S&&el(S)>0)sub+=` · ${dur(el(S)/3600e3)} worked`;
 if(b.note&&!b.skip)sub+=' · '+esc(b.note);
@@ -755,18 +764,21 @@ tdlg.innerHTML=`<form id="tform"><div style="display:flex;justify-content:space-
 <div class="frm"><div class="f"><label for="tday">Day</label><input id="tday" type="date" value="${od||d}" required></div>
 <div class="f"><label for="ttimed">At a set time</label><input id="ttimed" type="checkbox"${!x||x.time!=null?' checked':''}></div>
 <div class="f tset"><label for="ttime">Starts</label><input id="ttime" type="time" step="300" value="${hhmm(tm)}"></div>
+<div class="f tset"><label for="trepl">Replaces what it overlaps</label><input id="trepl" type="checkbox"${(x?(x.replace??(x.cat==='social')):cat==='social')?' checked':''}></div>
 <div class="f tset"><label for="tdur">Takes</label><select id="tdur">${[[.25,'15 min'],[.5,'30 min'],[.75,'45 min'],[1,'1 h'],[1.5,'1 h 30 min'],[2,'2 h'],[3,'3 h']].map(([v,l])=>`<option value="${v}"${v===du?' selected':''}>${l}</option>`).join('')}</select></div></div>
 <p class="small" id="thint"></p>
 ${x?'<button class="btn" type="button" data-tc="del" style="width:100%;margin-top:14px;background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)">Delete task</button>':''}</form>`;
 const f=$('tform'),timed=$('ttimed');
-const hint=()=>{f.querySelectorAll('.tset').forEach(e=>e.hidden=!timed.checked);$('thint').textContent=timed.checked?'It goes into your day at that time. Whatever was planned then moves after it, and free time absorbs the rest. Bedtime doesn’t move.':'It shows as a to-do for that day. If you don’t tick it, it moves on to the next day.'};
-timed.addEventListener('change',hint);hint();
+const repl=$('trepl');let replTouched=!!x;
+const hint=()=>{f.querySelectorAll('.tset').forEach(e=>e.hidden=!timed.checked);$('thint').textContent=!timed.checked?'It shows as a to-do for that day. If you don’t tick it, it moves on to the next day.':repl.checked?'It takes the place of whatever was planned then, like dinner when you eat out. Nothing gets pushed later.':'It goes into your day at that time. Whatever was planned then moves after it, and free time absorbs the rest. Bedtime doesn’t move.'};
+timed.addEventListener('change',hint);repl.addEventListener('change',()=>{replTouched=true;hint()});
+f.querySelectorAll('input[name=cat]').forEach(c=>c.addEventListener('change',()=>{if(!replTouched){repl.checked=c.value==='social'}hint()}));hint();
 f.addEventListener('click',e=>{const b=e.target.closest('[data-tc]');if(!b)return;if(b.dataset.tc==='del'&&od){const r=rec(od);r.tasks=r.tasks.filter(y=>y.id!==x.id);if(r.done)delete r.done['t:'+x.id];save(od);render()}tdlg.close()});
 f.addEventListener('submit',e=>{e.preventDefault();
 const name=$('tname').value.trim();if(!name)return;
 const nd=$('tday').value||d,[hh,mm]=($('ttime').value||'09:00').split(':').map(Number);
 let tv=hh+mm/60;if(tv<8)tv+=24;
-const task={id:x?x.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat:(f.querySelector('input[name=cat]:checked')||{}).value||'errand',time:timed.checked?tv:null,dur:timed.checked?Number($('tdur').value):null};
+const task={id:x?x.id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cat:(f.querySelector('input[name=cat]:checked')||{}).value||'errand',time:timed.checked?tv:null,dur:timed.checked?Number($('tdur').value):null,replace:timed.checked?repl.checked:false};
 if(x&&x.from&&nd===od)task.from=x.from;
 if(od){const r=rec(od);r.tasks=(r.tasks||[]).filter(y=>y.id!==x.id);if(od!==nd){if(r.done&&r.done['t:'+x.id]){r.done=r.done||{};}save(od)}}
 const r=rec(nd);r.tasks=(r.tasks||[]).concat(task);save(nd);
