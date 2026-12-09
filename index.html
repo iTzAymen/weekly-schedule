@@ -171,19 +171,26 @@ dialog input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border
 .todo.done .chk i{background:var(--c);border-color:var(--c)}.todo.done .chk svg{opacity:1}
 .from{font-size:12px;color:var(--meal);white-space:nowrap}
 /* timeline */
-.tl{position:relative;margin:6px 4px 0 0}
-.tl .hr{position:absolute;left:0;width:40px;text-align:right;font-size:12px;color:var(--mute);transform:translateY(-50%);font-variant-numeric:tabular-nums}
-.tl .ln{position:absolute;left:48px;right:0;border-top:.5px solid var(--sep)}
-.tb{position:absolute;left:62px;right:0;display:flex;gap:12px}
-.cap2{width:44px;flex:none;border:0;border-radius:22px;background:color-mix(in srgb,var(--c) 26%,var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);display:flex;justify-content:center;padding:6px 0 0;cursor:default}
+.tl{display:flex;flex-direction:column;gap:6px;margin:6px 4px 0 0}
+.tb{position:relative;display:flex;gap:10px}
+.tb .tms{width:44px;flex:none;display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;padding:4px 0 2px}
+.tb .tms b{font-size:13px;font-weight:600;color:var(--ink)}
+.cap2{width:44px;flex:none;align-self:stretch;border:0;border-radius:22px;background:color-mix(in srgb,var(--c) 26%,var(--card));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent);display:flex;justify-content:center;padding:6px 0 0;min-height:44px}
 .tb.on .cap2{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--c)}
-.tb.done .cap2,.tb.done .txt>div{opacity:.5}
+.tb.done .cap2,.tb.done .txt>div,.tb.done .txt>b,.tb.done .txt>small{opacity:.5}
 .tb .txt{flex:1;min-width:0;display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding-top:4px}
 .tb .txt b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb .txt small{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb .chk{margin:-8px -10px 0 0}
-.tb.done .chk i{background:var(--c);border-color:var(--c)}.tb.done .chk svg{opacity:1}
+.tb.done>.txt .chk i{background:var(--c);border-color:var(--c)}.tb.done>.txt .chk svg{opacity:1}
 .tb.short .cap2{padding:0;align-items:center}
+.tfree{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);min-height:28px}
+.tfree .tms{width:44px;flex:none}
+.tfree i{width:44px;flex:none;display:flex;justify-content:center;align-self:stretch}.tfree i::before{content:"";border-left:2px dashed var(--sep)}
+.nowl{position:absolute;left:0;right:0;height:0;z-index:2;pointer-events:none}
+.nowl span{position:absolute;left:0;top:-10px;width:44px;font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:999px;text-align:center;padding:3px 0}
+.nowl::before{content:"";position:absolute;left:50px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+.nowl::after{content:"";position:absolute;left:54px;right:0;top:-1px;height:2px;background:var(--red)}
 .subs{list-style:none;margin:6px 0 0;padding:0}
 .subs li{display:flex;align-items:center;gap:8px;min-height:30px;font-size:15px}
 .subs li .chk{width:30px;height:30px;margin:0 0 0 -4px}.subs li .chk i{width:20px;height:20px}
@@ -193,13 +200,7 @@ dialog input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border
 .subs li.done .chk i{background:var(--c);border-color:var(--c)}.subs li.done .chk svg{opacity:1}
 .subs li.on span{font-weight:600}
 .tb.grp .txt{display:block}
-ol.list li.grp{align-items:start}
-.tfree{position:absolute;left:62px;right:0;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
-.tfree i{width:44px;display:flex;justify-content:center;align-self:stretch}.tfree i::before{content:"";border-left:2px dashed var(--sep)}
-.nowl{position:absolute;left:0;right:0;height:0;z-index:2;pointer-events:none}
-.nowl span{position:absolute;left:0;top:-10px;width:44px;font-size:11px;font-weight:700;color:#fff;background:var(--red);border-radius:999px;text-align:center;padding:3px 0}
-.nowl::before{content:"";position:absolute;left:50px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--red)}
-.nowl::after{content:"";position:absolute;left:54px;right:0;top:-1px;height:2px;background:var(--red)}
+ol.list>li.grp{align-items:start}
 /* week grid */
 .wg{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));column-gap:2px}
 .wg .hd{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 0 8px;cursor:pointer;color:var(--mute);font-size:11px;font-weight:600}
@@ -492,26 +493,21 @@ const dn=T.filter(x=>(r.done||{})['t:'+x.id]).length;
 return `<section class="card todos" aria-label="To-dos"><div class="hd"><span>To-dos · ${dn} of ${T.length}</span><span>No set time</span></div>${T.map(x=>{const id='t:'+x.id,done=(r.done||{})[id];return `<div class="todo${done?' done':''}" style="--c:var(--${CATV[x.cat]||'task'})"><button class="chk" type="button" data-act="tick" data-id="${id}" role="checkbox" aria-checked="${!!done}" aria-label="${esc(x.name)} done"><i>${TICK}</i></button><button class="nm" type="button" data-act="edittask" data-tid="${x.id}">${esc(x.name)}</button>${x.from&&!done?`<span class="from">from ${PLAN[wd(x.from)][1].slice(0,3)}</span>`:''}</div>`}).join('')}</section>`;
 }
 function timeline(d,B,r,isT,h,k,run){
-// the hour scale stretches where short blocks need room, so blocks never squash or drift off their hours
-const PXH=56,vis=grouped(B),st=Math.floor(Math.min(...vis.map(b=>b.s))),en=Math.ceil(Math.max(...vis.map(b=>b.e)));
-const minH=b=>b.group?40+b.items.length*30:b.kind==='free'?26:48;
-const pts=[[st,0]];let y=0,last=st;
-for(const b of vis){const s0=Math.max(b.s,last);if(s0>last){y+=(s0-last)*PXH;pts.push([s0,y])}const H=Math.max(minH(b),(b.e-s0)*PXH);y+=H;last=Math.max(last,b.e);pts.push([last,y])}
-const Y=v=>{if(v<=st)return (v-st)*PXH;for(let i=1;i<pts.length;i++){const[t0,y0]=pts[i-1],[t1,y1]=pts[i];if(v<=t1)return t1>t0?y0+(v-t0)/(t1-t0)*(y1-y0):y1}const[tl,yl]=pts[pts.length-1];return yl+(v-tl)*PXH};
+// no hour grid: each block shows its own start and end, grows to fit what's inside,
+// and longer blocks are a bit taller so you still get a feel for how long they last
+const vis=grouped(B),cur=isT?vis.find(b=>b.s<=h&&h<b.e):null;
 let o='';
-for(let x=st;x<=en;x++)o+=`<span class="hr" style="top:${Y(x)}px">${String(x%24).padStart(2,'0')}</span><span class="ln" style="top:${Y(x)}px"></span>`;
-const cur=isT?vis.find(b=>b.s<=h&&h<b.e):null;
 vis.forEach(b=>{
-const top=Y(b.s)+2,hh=Y(b.e)-Y(b.s)-4;
+const mh=Math.round(Math.max(44,(b.e-b.s)*40)),tms=`<span class="tms"><b>${t(b.s)}</b><span>${t(b.e)}</span></span>`;
+const now=b===cur?`<div class="nowl" style="top:${Math.round((h-b.s)/(b.e-b.s)*100)}%"><span>${t(h)}</span></div>`:'';
+if(b.kind==='free'){o+=`<div class="tfree tb" style="min-height:${Math.round(Math.max(28,(b.e-b.s)*20))}px"><span class="tms"></span><i></i>${esc(b.label)} · ${dur(b.e-b.s)}${now}</div>`;return}
 if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,all=n===b.items.length;
-o+=`<div class="tb grp${b===cur?' on':''}${all?' done':''}" style="top:${top}px;height:${hh}px;--c:var(--${b.kind})"><span class="cap2">${ic({kind:b.kind,label:''})}</span><div class="txt"><b>${b.label}</b><small>${t(b.s)}–${t(b.e)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div></div>`;return}
+o+=`<div class="tb grp${b===cur?' on':''}${all?' done':''}" style="min-height:${mh}px;--c:var(--${b.kind})">${tms}<span class="cap2">${ic({kind:b.kind,label:''})}</span><div class="txt"><b>${b.label}</b><small>${dur(b.e-b.s)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div>${now}</div>`;return}
 const x=CHECK.has(b.kind)&&(r.done||{})[b.id];
-if(b.kind==='free'){o+=`<div class="tfree" style="top:${top}px;height:${hh}px"><i></i>${esc(b.label)} · ${dur(b.e-b.s)}</div>`;return}
-const sub=`${t(b.s)}–${t(b.e)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
-o+=`<div class="tb${b===cur?' on':''}${x?' done':''}${hh<=48?' short':''}" style="top:${top}px;height:${hh}px;--c:var(--${kc(b)})"><span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div></div>`;
+const sub=`${dur(b.e-b.s)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
+o+=`<div class="tb${b===cur?' on':''}${x?' done':''}${mh<=48?' short':''}" style="min-height:${mh}px;--c:var(--${kc(b)})">${tms}<span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)}</div>${now}</div>`;
 });
-if(isT&&h>=st&&h<=en)o+=`<div class="nowl" style="top:${Y(h)}px"><span>${t(h)}</span></div>`;
-return `<div class="tl" style="height:${Y(en)+8}px">${o}</div>`;
+return `<div class="tl">${o}</div>`;
 }
 function weekGrid(ws){
 const PX=matchMedia('(min-width:900px)').matches?40:34,st=8,en=25,h=hourNow();
