@@ -434,8 +434,9 @@ ev.sort((a,b)=>a[0]-b[0]).forEach(([i,at])=>i>0&&at<B[i].s-2/60?pullEarly(B,i,at
 const E=r.ends||{};
 for(let i=0;i<B.length;i++){const b=B[i],e=E[b.id];if(e==null||b.skip||e<=b.s)continue;b.e=e;
 const n=B.slice(i+1).find(x=>!x.skip);if(!n)continue;
-if(n.s<b.e-2/60&&!n.fixed)shift(B,B.indexOf(n),b.e);
-else if(n.kind==='free'&&!n.fixed&&n.s>b.e)n.s=b.e;
+// running over eats into free time first; only past it does the rest move
+if(n.kind==='free'&&!n.fixed&&b.e<n.e)n.s=b.e;
+else if(n.s<b.e-2/60&&!n.fixed)shift(B,B.indexOf(n),b.e);
 else if(n.s-b.e>2/60)B.splice(i+1,0,{id:b.id+'~',s:b.e,e:n.s,ps:b.e,pe:n.s,label:'Free time',kind:'free',note:'',fixed:false,cut:0,skip:false,gen:true})}
 return B;
 }
@@ -541,7 +542,7 @@ const parts=Object.entries(cuts).map(([n,v])=>`${n} (${dur(v)})`);
 html+=`<section class="card note" aria-label="Schedule adjusted"><span class="ic" style="--c:var(--meal);width:36px;height:36px"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke-width:2.4"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4.5h4.5"/></svg></span><div style="min-width:0"><b>Up ${dur(late)} late, day adjusted</b><p class="small" style="font-size:14px;margin-top:3px">${parts.length?'Taken from '+parts.join(', ')+'.':'Nothing had to give.'} Bedtime stays at ${t(BED)}.</p><span style="display:flex;gap:18px;margin-top:6px"><button class="link" type="button" data-act="rewake" style="font-size:15px">Change wake-up time</button><button class="link" type="button" data-act="undo" style="font-size:15px">Undo</button></span></div></section>`;
 }
 const cu=isT?current():null;
-if(cu&&!(r.woke==null&&!r.noWake&&cu.b.kind==='wake'))html+=nowCard(cu.b);
+if(cu&&!(r.woke==null&&!r.noWake&&cu.b.kind==='wake'))html+=nowCard(cu.b,cu.B);
 html+=todoCard(d,r);
 if(dview==='timeline'){day.innerHTML=html+timeline(d,B,r,isT,h,k,run);return}
 html+=`<h2>Schedule</h2><div class="card"><ol class="list">`+grouped(B,true).map(b=>{
@@ -590,7 +591,7 @@ let o='';
 vis.forEach(b=>{
 const mh=Math.round(Math.max(44,(b.e-b.s)*40)),tms=b.group||b.gen?`<span class="tms"><b>${t(b.s)}</b><span>${t(b.e)}</span></span>`:`<button class="tms" type="button" data-act="times" data-id="${b.id}" aria-label="Edit times for ${esc(b.label)}"><b>${t(b.s)}</b><span>${t(b.e)}</span></button>`;
 const now=b===cur?`<div class="nowl" style="top:${Math.round((h-b.s)/(b.e-b.s)*100)}%"><span>${t(h)}</span></div>`:'';
-if(b.kind==='free'&&b!==cur){o+=`<div class="tfree tb" style="min-height:${Math.round(Math.max(28,(b.e-b.s)*20))}px"><span class="tms"></span><i></i>${esc(b.label)} · ${dur(b.e-b.s)}${now}</div>`;return}
+if(b.kind==='free'){o+=`<div class="tfree tb" style="min-height:${Math.round(Math.max(28,(b.e-b.s)*20))}px"><span class="tms"></span><i></i>${esc(b.label)} · ${dur(b.e-b.s)}${now}</div>`;return}
 if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,all=n===b.items.length;
 o+=`<div class="tb grp${b===cur?' on':''}${all?' done':''}" style="min-height:${mh}px;--c:var(--${b.kind})">${tms}<span class="cap2">${ic({kind:b.kind,label:''})}</span><div class="txt"><b>${b.label}</b><small>${dur(b.e-b.s)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div>${now}</div>`;return}
 const x=!!(r.done||{})[b.id];
@@ -625,14 +626,19 @@ function prog(b){const S=(rec(today).sess||{})[b.id],has=!!(S&&(S.acc||S.run)),m
 return{has,S,ms,p:tg?Math.min(1,ms/tg):1,left:left>=0?dur(left/3600e3)+' left':dur(-left/3600e3)+' over'}}
 function ringH(b,size){const g=prog(b);return `<div class="rg ${size}" role="img" aria-label="${Math.round(g.p*100)} percent of ${esc(b.label)}" data-rid="${b.id}" data-s="${b.s}" data-e="${b.e}" style="--p:${g.p.toFixed(4)}"><i class="c1"></i><div class="in"><div class="clk">${clk(g.ms)}</div><div class="lft">${g.left}</div></div></div>`}
 function ctlBtns(b,g){return `<div class="nbt"><button class="pz" type="button" data-act="${g.has&&g.S.run?'pause':'start'}" data-id="${b.id}">${g.has?(g.S.run?PAUSE+'Pause':PLAY+'Resume'):PLAY+'Start'}</button><button class="dn${DARK.has(kc(b))?' dk':''}" type="button" data-act="done" data-id="${b.id}">${CHKI}I’m done</button></div>`}
-function nowCard(b){const g=prog(b);
+// free time isn't a task: no timer, just when it ends and what's next
+const nextReal=(B,b)=>B.find(x=>x.s>=b.e-1e-6&&!x.skip&&x.kind!=='free'&&x!==b);
+function freeBody(b,B){const n=nextReal(B,b);return `<div class="nt">${ic(b)}<b>Free until ${t(b.e)}</b></div>${n?`<div class="mute" style="font-size:15px">Up next: ${esc(n.label)} at ${t(n.s)}</div>${n.fixed?'':`<div class="nbt"><button class="pz" type="button" data-act="startnow" data-id="${n.id}">${PLAY}Start ${esc(n.label.toLowerCase())} now</button></div>`}`:''}`}
+function nowCard(b,B){if(b.kind==='free')return `<section class="card now2" aria-label="Now"><div class="nhd"><span>Now</span><span>${t(b.s)}–${t(b.e)}</span></div>${freeBody(b,B)}</section>`;const g=prog(b);
 return `<section class="card now2" style="--c:var(--${kc(b)})" aria-label="Now"><div class="nhd"><span>Now</span><span>${g.has?'Started '+t(b.s):t(b.s)+'–'+t(b.e)}</span></div><div class="nrow">${ringH(b,'sm')}<div style="min-width:0"><div class="nt">${ic(b)}<b>${esc(b.label)}</b></div><div class="mute" style="font-size:14px;margin-top:6px">Planned until ${t(b.e)}</div></div></div>${ctlBtns(b,g)}</section>`}
 // "50 min · done at 09:30" or "· finished 40 min early"
 function realSub(b){const early=(b.pe-b.ps)-(b.e-b.s);return `${dur(b.e-b.s)} · ${early>5/60?'finished '+dur(early)+' early':'done at '+t(b.e)}`}
 function renderFocus(){
 const c=sel===today?current():null;
 if(!c){focusEl.style.removeProperty('--c');focusEl.innerHTML=`<div style="text-align:center;padding:40px 0">${ic({kind:'sleep',label:''},1)}<p class="mute" style="margin-top:14px">${sel===today?'Nothing planned right now.':'The timer runs on today’s tasks.'}</p></div>`;return}
-const{b,B}=c,g=prog(b),nx=B.find(x=>x.s>=b.e-1e-6&&!x.skip&&x!==b);
+const{b,B}=c;
+if(b.kind==='free'){focusEl.style.removeProperty('--c');focusEl.innerHTML=`<div class="nhd" style="align-self:stretch"><span>Now</span><span>${t(b.s)}–${t(b.e)}</span></div><div style="align-self:stretch;display:flex;flex-direction:column;gap:12px;margin-top:14px">${freeBody(b,B)}</div>`;return}
+const g=prog(b),nx=B.find(x=>x.s>=b.e-1e-6&&!x.skip&&x!==b);
 focusEl.style.setProperty('--c',`var(--${kc(b)})`);
 focusEl.innerHTML=`<div class="nhd" style="align-self:stretch"><span>Now</span><span>${g.has?'Started '+t(b.s):t(b.s)+'–'+t(b.e)}</span></div>
 <div class="nt" style="margin-top:12px">${ic(b)}<h2 style="margin:0;font-size:24px">${esc(b.label)}</h2></div>${ringH(b,'lg')}${ctlBtns(b,g)}
@@ -652,14 +658,15 @@ function startNext(n,at){const r=rec(today);r.starts=r.starts||{};r.starts[n.id]
 function doneAct(id){
 const B=schedule(today),b=B.find(x=>x.id===id);if(!b)return;
 const h=hourNow(),n=B.slice(B.indexOf(b)+1).find(x=>!x.skip),early=b.e-h>5/60;
-if(n&&early&&!n.fixed&&!b.gen){
+if(n&&early&&!n.fixed&&!b.gen&&n.kind!=='free'){
 // running late: go straight on. On time: you choose.
 const behind=Math.max(b.s-b.ps,n.s-n.ps);
 if(behind>5/60){snap();finishB(b,h);startNext(n,h);save(today);toast(`${n.label} started to catch up`,`You were ${dur(behind)} behind, so you went straight on.`);render();return}
 pend={id,nid:n.id,h};openNext(b,n,h);return}
 snap();finishB(b,h);
-if(n&&!n.fixed)startNext(n,h);else save(today);
-toast(b.gen?'Free time over':`${b.label} done`,n&&!n.fixed?`${n.label} timer started.`:'');render()}
+const go=n&&!n.fixed&&n.kind!=='free';
+if(go)startNext(n,h);else save(today);
+toast(`${b.label} done`,go?`${n.label} timer started.`:n&&n.kind==='free'?`Free until ${t(n.e)}.`:'');render()}
 function openNext(b,n,h){const d=$('nextDlg'),gap=b.e-h,L=n.e-n.s,nl=esc(n.label.toLowerCase());
 d.innerHTML=`<div class="nh">${ic(b,1)}<div><b>${esc(b.label)} done, ${dur(gap)} early</b><div class="mute" style="font-size:14px">Finished ${t(h)} · planned until ${t(b.e)}</div></div></div>
 <p class="mute" style="margin:14px 2px 0;font-size:15px">What do you want to do with the ${dur(gap)}?</p>
@@ -802,6 +809,7 @@ else if(act==='start'){startSess(today,id);render()}
 else if(act==='open'){scrollTo({top:0,behavior:'smooth'})}
 else if(act==='pause'){pauseSess(today,id);render()}
 else if(act==='done')doneAct(id);
+else if(act==='startnow'){snap();startNext({id},hourNow());render()}
 else if(act==='nxnow'||act==='nxfree'||act==='nxkeep')pickNext(act);
 else if(act==='undodone'){if(undoSnap){recs[today]=JSON.parse(undoSnap);save(today);undoSnap=null}$('toast').hidden=true;render()}
 else if(act==='times')openTimes(id);
@@ -823,7 +831,7 @@ if(e.target.closest('input,textarea,dialog'))return;
 const stp=dview==='week'?7:1;
 if(view==='today'&&e.key==='ArrowRight')go(addDays(sel,stp),-1);
 if(view==='today'&&e.key==='ArrowLeft')go(addDays(sel,-stp),1);
-const cu=view==='today'&&!$('wind').hidden?null:view==='today'?current():null;
+let cu=view==='today'&&!$('wind').hidden?null:view==='today'?current():null;if(cu&&cu.b.kind==='free')cu=null;
 if(e.key===' '&&cu&&!e.target.closest('button')){e.preventDefault();if(running(today)===cu.b.id)pauseSess(today,cu.b.id);else startSess(today,cu.b.id);render()}
 if(e.key==='Enter'&&cu&&!e.target.closest('button,a')){e.preventDefault();doneAct(cu.b.id)}
 });
