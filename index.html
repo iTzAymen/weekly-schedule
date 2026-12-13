@@ -409,6 +409,10 @@ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.star
 // move ticks from the first version of the app
 try{const old=JSON.parse(localStorage.getItem('checks')||'null');if(old){for(const d in old){const r=recs[d]||(recs[d]={});r.done={...old[d],...(r.done||{})};r.u=Date.now();saveLocal(d)}localStorage.removeItem('checks')}}catch(e){}
 const rec=d=>recs[d]||(recs[d]={});
+function repair(d){const r=recs[d];if(!r||!r.ends||r.fix1)return;const h=d===appToday()?hourNow():d<appToday()?99:-99,st=r.starts||{};let ch=false;
+for(const id in r.ends){const e=r.ends[id],S=(r.sess||{})[id];if(e<=h+5/60||!(r.done||{})[id])continue;
+delete r.done[id];ch=true;if(S&&st[id]!=null){const L=(e-st[id])*3600e3;if(S.acc>=L-1000){S.acc-=L;S.fin=false}}}
+if(ch){r.fix1=true;r.u=Date.now();saveLocal(d)}return ch}
 function saveLocal(d){try{localStorage.setItem('mw:'+d,JSON.stringify(recs[d]))}catch(e){}}
 function save(d){rec(d).u=Date.now();saveLocal(d);queuePush(d)}
 
@@ -506,6 +510,7 @@ const SCOL={f:'var(--gym)',p:'var(--meal)',m:'var(--red)'};
 
 /* ---------- state ---------- */
 const today=appToday();
+for(const d in recs)if(d>=today)repair(d);
 let dview='list',sel=today,view='today',histMonth=today.slice(0,7),histSel=null,revWeek=null;
 try{const v=localStorage.getItem('view');if(['today','history','review'].includes(v))view=v;const dv=localStorage.getItem('dview');if(['list','timeline','week'].includes(dv))dview=dv}catch(e){}
 const weekStart=s=>addDays(s,-wd(s));
@@ -548,8 +553,8 @@ const tm=moved?`<${tg} class="tm${moved?' mv':''}"${ta}><b>${t(b.s)}</b><s>${t(b
 let sub=b.skip?(b.repl?'Replaced by '+esc(b.repl):'Skipped to keep bedtime'):dur(b.e-b.s);
 if(b.cut>1/120&&!b.skip)sub+=` · ${dur(b.cut)} shorter`;
 if(S&&el(S)>0&&b.kind==='work')sub+=` · ${dur(el(S)/3600e3)} worked`;
-if((r.ends||{})[b.id]!=null)sub=realSub(b);
-if(b.note&&!b.skip&&(r.ends||{})[b.id]==null)sub+=' · '+esc(b.note);
+if((r.ends||{})[b.id]!=null&&(r.done||{})[b.id])sub=realSub(b);
+if(b.note&&!b.skip&&!((r.ends||{})[b.id]!=null&&(r.done||{})[b.id]))sub+=' · '+esc(b.note);
 let right='';
 if(b.kind==='work'&&isT&&!x&&!b.skip)right=b.id===run?`<button class="btn2" type="button" data-act="open" data-id="${b.id}">Now · ${dur(el(S)/3600e3)}</button>`:`<button class="btn2" type="button" data-act="start" data-id="${b.id}">${PLAY}${S&&S.acc?'Resume':'Start'}</button>`;
 else if(c&&!b.skip)right=`<button class="chk" type="button" data-act="tick" data-id="${b.id}" role="checkbox" aria-checked="${!!x}" aria-label="${esc(b.label)} done"><i>${TICK}</i></button>`;
@@ -589,7 +594,7 @@ if(b.kind==='free'&&b!==cur){o+=`<div class="tfree tb" style="min-height:${Math.
 if(b.group){const n=b.items.filter(i=>(r.done||{})[i.id]).length,all=n===b.items.length;
 o+=`<div class="tb grp${b===cur?' on':''}${all?' done':''}" style="min-height:${mh}px;--c:var(--${b.kind})">${tms}<span class="cap2">${ic({kind:b.kind,label:''})}</span><div class="txt"><b>${b.label}</b><small>${dur(b.e-b.s)} · ${n} of ${b.items.length} done</small>${subList(b,r,h,isT)}</div>${now}</div>`;return}
 const x=!!(r.done||{})[b.id];
-const sub=(r.ends||{})[b.id]!=null?realSub(b):`${dur(b.e-b.s)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
+const sub=(r.ends||{})[b.id]!=null&&(r.done||{})[b.id]?realSub(b):`${dur(b.e-b.s)}${b.cut>1/120?' · '+dur(b.cut)+' shorter':''}${b.note?' · '+esc(b.note):''}`;
 o+=`<div class="tb${b===cur?' on':''}${x?' done':''}${mh<=48?' short':''}" style="min-height:${mh}px;--c:var(--${kc(b)})">${tms}<span class="cap2">${ic(b)}</span><div class="txt"><div style="min-width:0"><b${b.task?` data-act="edittask" data-tid="${b.task.id}" style="cursor:pointer"`:''}>${esc(b.label)}</b><small>${sub}</small></div>${rightCtl(b,r,isT,run,x)||(x?`<span class="tk">${TICK}</span>`:'')}</div>${now}</div>`;
 });
 return `<div class="tl">${o}</div>`;
@@ -676,13 +681,17 @@ dl.dataset.id=id;
 dl.innerHTML=`<form id="timeForm"><span class="grab" aria-hidden="true"></span><div class="shd"><button class="link" type="button" data-act="tclose" style="font-weight:400">Cancel</button><b>${esc(b.label)}</b><button class="link">Save</button></div>
 <div class="nh" style="margin:10px 2px 14px">${ic(b)}<span class="mute" style="font-size:14px">Planned ${t(b.ps)}–${t(b.pe)}. Forgot to start or stop the timer? Set what really happened.</span></div>
 <div class="frm"><div class="f"><label for="ts">Started</label><input id="ts" type="time" value="${t(b.s)}" required></div><div class="f"><label for="te">Ended</label><input id="te" type="time" value="${t(b.e)}" required></div><div class="f"><span>Took</span><span class="mute" id="tt">${dur(b.e-b.s)}</span></div></div>
-<p class="small" id="tmsg">The timeline and History update to these times. Everything after it moves to match.</p>
+<p class="small" id="tmsg">Set when it really happened, or move it to when you’ll do it. Everything after it moves to match. Only times that are over count as done.</p>
 ${had?'<button class="btn danger" type="button" data-act="tclear" style="width:100%;margin-top:14px">Clear the times</button>':''}</form>`;dl.showModal()}
 function saveTimes(){const dl=$('timeDlg'),id=dl.dataset.id,s=hIn($('ts').value),e=hIn($('te').value);
 if(!(e>s)){$('tmsg').textContent='The end has to be after the start.';$('tmsg').style.color='var(--red)';return}
 const r=rec(sel),B=schedule(sel);
 if(B[0].id===id&&B[0].kind==='wake'){r.woke=s;delete r.keep}else{r.starts=r.starts||{};r.starts[id]=s}
-r.ends=r.ends||{};r.ends[id]=e;r.done=r.done||{};r.done[id]=true;r.sess=r.sess||{};r.sess[id]={acc:Math.round((e-s)*3600e3),run:null,fin:true};
+r.ends=r.ends||{};r.ends[id]=e;
+// still to come (or still going): it's a change of plan, not a log of what you did
+const past=sel<today||(sel===today&&e<=hourNow());
+if(past){r.done=r.done||{};r.done[id]=true;r.sess=r.sess||{};const S=r.sess[id];if(!(S&&S.run))r.sess[id]={acc:Math.round((e-s)*3600e3),run:null,fin:true}}
+else if(r.done)delete r.done[id];
 save(sel);dl.close();render()}
 function clearTimes(){const dl=$('timeDlg'),id=dl.dataset.id,r=rec(sel);['starts','ends','sess','done'].forEach(k=>{if(r[k])delete r[k][id]});save(sel);dl.close();render()}
 
@@ -865,7 +874,9 @@ const hc=$('hcopy');if(hc)hc.addEventListener('click',async()=>{try{await naviga
 await sb.auth.signOut({scope:'local'});user=null;handoff='';syncMsg='';dlg.innerHTML=`<h2 style="margin:0 0 8px">Copied</h2><p class="small" style="font-size:15px">Now open My Week from your home screen, tap the person icon and paste the code.</p><form method="dialog"><button class="btn" style="width:100%;margin-top:14px">OK</button></form>`;render()});
 const so=$('signOut');if(so)so.addEventListener('click',async()=>{await sb.auth.signOut();user=null;syncMsg='';$('acctDlg').close();render()});
 }
-function queuePush(d){if(!user)return;clearTimeout(pushT[d]);pushT[d]=setTimeout(()=>push(d),800)}
+function queuePush(d){if(!user)return;clearTimeout(pushT[d]);pushT[d]=setTimeout(()=>{delete pushT[d];push(d)},800)}
+// send anything still waiting, e.g. when the phone locks right after a tap
+function flush(){for(const d in pushT){clearTimeout(pushT[d]);delete pushT[d];push(d)}}
 async function push(d){try{const{error}=await sb.from('days').upsert({user_id:user.id,day:d,data:recs[d],updated_at:new Date(recs[d].u||Date.now()).toISOString()},{onConflict:'user_id,day'});syncMsg=error?'Last sync failed: '+error.message:''}catch(e){syncMsg='Offline, will sync later.'}}
 async function pull(){
 if(!user)return;
@@ -874,7 +885,8 @@ const seen=new Set();
 for(const row of data){seen.add(row.day);const local=recs[row.day],ru=Date.parse(row.updated_at);
 if(!local||(local.u||0)<ru){recs[row.day]={...row.data,u:ru};saveLocal(row.day)}else if((local.u||0)>ru)push(row.day)}
 for(const d in recs)if(!seen.has(d))push(d);
-carry();render()}catch(e){syncMsg='Offline, will sync later.'}
+for(const d in recs)if(d>=today&&repair(d))push(d);
+carry();if(!document.querySelector('dialog[open]'))render();else renderSync()}catch(e){syncMsg='Offline, will sync later.'}
 }
 if(hasCfg){
 const s=document.createElement('script');
@@ -887,7 +899,10 @@ if(user)pull();renderSync();
 if(user&&fromLink&&isIOS&&!standalone){handoff=data.session.refresh_token;openAcct()}
 };
 document.head.appendChild(s);
-addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull();else flush()});
+addEventListener('pagehide',flush);addEventListener('focus',()=>pull());addEventListener('online',()=>pull());
+// a tab left open on the computer still picks up what you did on the phone
+setInterval(()=>{if(document.visibilityState==='visible'&&!Object.keys(pushT).length)pull()},15000);
 }
 
 /* ---------- one-off tasks ---------- */
